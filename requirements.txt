@@ -1,0 +1,18 @@
+# Tested 2026-12-02 on Python 3.12 (pip install -r requirements.txt).
+# Versions are the ones this repo was built and verified with.
+# NumPy >= 2.0 is required: the pyarrow that Streamlit pulls in needs it
+# (pyarrow 26 + NumPy 1.26 fails at import with
+# "pyarrow requires NumPy 2.0 or newer"). pandas >= 2.2 pairs with NumPy 2.
+pandas>=2.2,<2.3
+numpy>=2.0
+matplotlib>=3.8
+statsmodels==0.15.0
+scikit-learn==1.9.1
+streamlit==1.68.0
+# statsmodels needs SciPy; the Debian SciPy 1.11 does not work with NumPy 2,
+# so pin a NumPy-2-compatible SciPy as well.
+scipy>=1.14
+# Notebook execution only (not needed for src/ or the app):
+nbconvert
+ipykernel
+jupyter_client

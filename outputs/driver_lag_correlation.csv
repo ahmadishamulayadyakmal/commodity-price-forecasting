@@ -1,0 +1,10 @@
+commodity,driver_lag1,corr_with_next_month_return
+nickel,brent,0.11194391508269803
+nickel,copper,0.17213252239677046
+nickel,dollar_index,-0.1820342235761267
+lithium_metal,brent,0.13004234189459138
+lithium_metal,copper,0.11924834545934575
+lithium_metal,dollar_index,-0.060200960184414815
+iron_ore,brent,0.05772105420963947
+iron_ore,copper,0.16109562929416124
+iron_ore,dollar_index,-0.11425405998013623
