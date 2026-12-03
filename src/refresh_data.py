@@ -32,6 +32,7 @@ Network errors exit non-zero with the error printed.
 """
 
 import io
+import re
 import subprocess
 import sys
 import urllib.request
@@ -93,6 +94,43 @@ def latest_fred():
     return last_daily, complete, monthly
 
 
+def latest_worldsteel():
+    """Latest worldsteel monthly release available (China steel).
+
+    Probes release pages for the months after the stored steel month
+    up to the current month. worldsteel publishes with a ~3-week lag
+    (the October release appeared 24 Nov 2026), so a missing page
+    usually means "not published yet", not an error. Returns the
+    latest month found, or None if the probe itself failed.
+    """
+    from src.download_data import WS_MONTHS  # noqa: E402
+
+    stored = pd.read_csv(ROOT / "data" / "china_steel_monthly.csv",
+                         parse_dates=["date"])
+    last = stored["date"].max()
+    probe = last + pd.DateOffset(months=1)
+    now = pd.Timestamp.today().normalize()
+    latest = None
+    try:
+        while probe <= now:
+            url = ("https://worldsteel.org/media/press-releases/"
+                   f"{probe.year}/{WS_MONTHS[probe.month - 1]}-{probe.year}-"
+                   "crude-steel-production/")
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                html = resp.read().decode("utf-8", "ignore")
+            title = re.search(r"<title>([^<]*)</title>", html)
+            if title and "crude steel production" in title.group(1).lower():
+                latest = probe
+            probe += pd.DateOffset(months=1)
+    except Exception as exc:  # noqa: BLE001 - probe failure is a warning
+        print(f"WARNING: worldsteel probe failed ({exc}); steel check "
+              f"inconclusive.")
+        return None
+    return latest
+
+
 def repo_window():
     """Latest month currently stored in data/*.csv (all files agree)."""
     latest = {}
@@ -125,6 +163,23 @@ def main():
     fred_latest, fred_complete, _ = latest_fred()
     print(f"FRED DTWEXBGS latest daily: {fred_latest.date()}, "
           f"latest complete month: {fred_complete.strftime('%Y-%m')}")
+
+    steel_stored = pd.read_csv(
+        ROOT / "data" / "china_steel_monthly.csv",
+        parse_dates=["date"])["date"].max()
+    steel_latest = latest_worldsteel()
+    if steel_latest is not None:
+        flag = "" if steel_latest <= steel_stored else "  <-- NEW"
+        print(f"worldsteel China steel latest release: "
+              f"{steel_latest.strftime('%Y-%m')} "
+              f"(stored through {steel_stored.strftime('%Y-%m')}){flag}")
+        if steel_latest > steel_stored:
+            print("NOTE: worldsteel has newer months than the repo; "
+                  "re-running src/download_data.py extends the steel "
+                  "series (the price window is still IMF-bound).")
+    else:
+        print(f"worldsteel China steel: no release newer than stored "
+              f"({steel_stored.strftime('%Y-%m')}) found.")
 
     # The repo window is a *common* window: a new month is usable only
     # once every series has published it. A FRED month on its own (or

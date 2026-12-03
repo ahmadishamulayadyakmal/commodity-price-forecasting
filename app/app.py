@@ -21,6 +21,7 @@ COMMODITIES = {
     "iron_ore": ("Iron ore, 62% Fe CFR China", "data/iron_ore_monthly.csv",
                  "USD per dry metric tonne"),
 }
+MODELS = ["naive", "arima", "ets", "gbm", "gbm_drivers", "ensemble"]
 
 
 @st.cache_data
@@ -35,7 +36,9 @@ st.set_page_config(page_title="Commodity Price Forecasting", layout="wide")
 st.title("Commodity Price Forecasting — Nickel, Lithium, Iron Ore")
 st.markdown(
     "Monthly prices, Jan 2015 – Oct 2026 (IMF Primary Commodity Price "
-    "System). Train Jan 2015 – Oct 2025, held-out test Nov 2025 – Oct 2026. "
+    "System). Expanding-window backtest: four 12-month test windows "
+    "(Nov–Oct, from Nov 2022), each model refit on all history up to "
+    "the window start. Forecasts carry 80% prediction intervals. "
     "See the README and `data/SOURCES.md` for methods and sources."
 )
 
@@ -52,11 +55,13 @@ choice = st.sidebar.selectbox(
 )
 label, path, unit = COMMODITIES[choice]
 price = load_csv(path)
-metrics = load_csv("outputs/metrics.csv")
+pooled = load_csv("outputs/metrics_pooled.csv")
 forecasts = load_csv("outputs/forecasts.csv")
 summary = load_csv("outputs/summary_stats.csv")
 corr = pd.read_csv(os.path.join(ROOT, "outputs/driver_correlation.csv"),
                    index_col=0)
+steel = load_csv("data/china_steel_monthly.csv")
+indo = load_csv("outputs/indonesia_nickel_annual.csv")
 
 st.header(label)
 st.markdown(f"Unit: **{unit}** &nbsp;|&nbsp; Last price (Oct 2026): "
@@ -65,25 +70,33 @@ st.markdown(f"Unit: **{unit}** &nbsp;|&nbsp; Last price (Oct 2026): "
 st.subheader("Price history")
 st.line_chart(price.set_index("date")["price"])
 
-st.subheader("Backtest: forecast vs actual on the held-out test (Nov 2025 – Oct 2026)")
-fc = forecasts[forecasts["commodity"] == choice].set_index("date")
-st.line_chart(fc[["actual", "naive", "arima", "ets", "gbm"]])
+st.subheader("Backtest: ensemble forecast vs actual (last window, Nov 2025 – Oct 2026)")
+fc = forecasts[(forecasts["commodity"] == choice)
+               & (forecasts["window"] == "2025-11..2026-10")].set_index("date")
+st.line_chart(fc[["actual", "ensemble", "arima", "ets", "gbm"]])
 st.markdown(
-    "All models were fit on train only (through Oct 2025). "
-    "The vertical story is in the README: iron ore is forecastable, "
-    "nickel barely beats naive, lithium misses the 2026 rally.")
+    "Shaded band is not drawn here — the 80% interval bounds are in "
+    "`outputs/forecasts.csv` (`ensemble_lo80` / `ensemble_hi80`). "
+    "Pooled coverage of those intervals is in the table below.")
 
-st.subheader("Backtest metrics (held-out test, price levels)")
+st.subheader("Pooled backtest metrics (all test months, price levels)")
 st.dataframe(
-    metrics[metrics["commodity"] == choice]
+    pooled[pooled["commodity"] == choice]
     .assign(rmse=lambda d: d["rmse"].round(2),
             mae=lambda d: d["mae"].round(2),
-            mape_pct=lambda d: d["mape_pct"].round(2))
+            mape_pct=lambda d: d["mape_pct"].round(2),
+            coverage80_pct=lambda d: d["coverage80_pct"].round(1))
     .rename(columns={"model": "Model", "rmse": "RMSE", "mae": "MAE",
-                     "mape_pct": "MAPE (%)"})
-    .drop(columns=["commodity"]),
+                     "mape_pct": "MAPE (%)", "n_test_months": "Test months",
+                     "coverage80_pct": "80% interval coverage (%)"})
+    .drop(columns=["commodity", "n_windows"]),
     hide_index=True,
 )
+st.markdown(
+    "The driver-GBM ran on 36 test months (windows from Nov 2023); the "
+    "other models on 48. The honest headline is in the README: iron ore "
+    "is forecastable, nickel barely beats naive, lithium misses the "
+    "2026 rally — and the new drivers do not change that.")
 
 st.subheader("Volatility and drawdown (full window, Jan 2015 – Oct 2026)")
 st.dataframe(
@@ -101,4 +114,20 @@ st.markdown(
     "negatively correlated with copper (−0.46), nickel (−0.31) and iron ore "
     "(−0.31) — but lagged drivers do not predict next month's return "
     "(see `outputs/driver_regression.csv`: only own-momentum terms are "
-    "significant).")
+    "significant). The Jan 2022+ steel correlations are in "
+    "`outputs/driver_correlation_steel.csv`.")
+
+st.subheader("New drivers")
+st.markdown("**China crude-steel production** (worldsteel, monthly, Jan 2022 – Oct 2026)")
+st.line_chart(steel.set_index("date")[["china_crude_steel_mt",
+                                        "world_crude_steel_mt"]])
+st.markdown(
+    "**Indonesia mined-nickel production** (USGS Mineral Commodity "
+    "Summaries, annual, nickel content) — no monthly series exists in "
+    "the open, so this is an annual check only, not a monthly model input.")
+st.bar_chart(indo.set_index("year")["indonesia_mine_production_t"])
+st.markdown(
+    "**LME nickel warehouse stocks: not included.** The LME publishes "
+    "daily warehouse stock reports as Excel files behind bot protection "
+    "(no public API or bulk download); no open monthly series was found. "
+    "See `data/SOURCES.md`.")
