@@ -190,7 +190,8 @@ outputs/
 
 - IMF Primary Commodity Price System (PCPS),
   https://data.imf.org/en/datasets/IMF.RES:PCPS — nickel, lithium metal,
-  iron ore, Brent, copper. Accessed 2026-12-02.
+  iron ore, Brent, copper. Accessed 2026-12-03; monthly check script
+  `src/refresh_data.py`, schedule in `docs/REFRESH.md`.
 - FRED, Federal Reserve Bank of St. Louis, series DTWEXBGS (Nominal
   Broad U.S. Dollar Index),
   https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS.

@@ -3,7 +3,8 @@
 All series are monthly averages, common window **January 2015 – October 2026**
 (142 months). Downloaded 2026-12-02 with `src/download_data.py`, which
 reproduces every file in this folder from the URLs below. No values were
-invented or hand-edited.
+invented or hand-edited. Re-downloaded 2026-12-03: every file reproduced
+byte for byte, and the IMF still ends at October 2026 (see Refresh log).
 
 ## Price series — IMF Primary Commodity Price System (PCPS)
 
@@ -72,4 +73,16 @@ IMF PCPS data is published by the IMF free of charge; use follows the
 IMF Copyright and Usage terms (Special Terms for Statistical Data).
 FRED data is public. Suggested IMF citation: "International Monetary
 Fund. Primary Commodity Price System (PCPS),
-https://data.imf.org/en/datasets/IMF.RES:PCPS. Accessed 2026-12-02."
+https://data.imf.org/en/datasets/IMF.RES:PCPS. Accessed 2026-12-03."
+
+## Refresh log
+
+- **2026-12-03** — Monthly check (`python src/refresh_data.py`,
+  see `docs/REFRESH.md`): IMF PCPS dataset still version 9.0.0
+  (updated 2026-11-10); latest published month still **October 2026**
+  for all five indicators — no November 2026 values yet. FRED dollar
+  index has daily values through 27 November 2026, but November is not
+  a complete month yet and cannot be joined to the IMF window, so the
+  window stays January 2015 – October 2026. Re-downloading reproduced
+  every `data/*.csv` byte for byte (no revisions); re-running
+  `src/forecast.py` reproduced every `outputs/*.csv` byte for byte.
