@@ -1,3 +1,5 @@
+Moved to https://github.com/ahmadishamulayadyakmal/critical-minerals-market/tree/main/commodity-price-forecasting
+
 # Commodity Price Forecasting — Nickel, Lithium, Iron Ore
 
 Can monthly commodity prices be forecast 12 months ahead — and what
